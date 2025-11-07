@@ -138,12 +138,14 @@ const CompanyTableControls = ({
             <MenuItem value="yes">Yes</MenuItem>
           </TextField>
         </Box>
-        <Stack
-          direction="row"
-          spacing={1}
+        <Box
           sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 1,
             order: { xs: 3, sm: 3 },
-            justifyContent: { xs: "center", sm: "flex-end" },
+            justifyContent: { xs: "stretch", sm: "flex-end" },
+            width: { xs: "100%", sm: "auto" },
           }}
         >
           <Button
@@ -154,7 +156,8 @@ const CompanyTableControls = ({
             size={isSmall ? "small" : "medium"}
             startIcon={<DeleteIcon />}
             sx={{
-              width: { xs: "100%", sm: "auto" },
+              flex: { xs: "1 1 calc(50% - 4px)", sm: "0 1 auto" },
+              minWidth: { xs: "120px", sm: "auto" },
               whiteSpace: "nowrap",
             }}
           >
@@ -181,7 +184,8 @@ const CompanyTableControls = ({
             size={isSmall ? "small" : "medium"}
             startIcon={<RefreshIcon />}
             sx={{
-              width: { xs: "100%", sm: "auto" },
+              flex: { xs: "1 1 calc(50% - 4px)", sm: "0 1 auto" },
+              minWidth: { xs: "120px", sm: "auto" },
               whiteSpace: "nowrap",
             }}
           >
@@ -196,7 +200,8 @@ const CompanyTableControls = ({
             size={isSmall ? "small" : "medium"}
             startIcon={<UploadIcon />}
             sx={{
-              width: { xs: "100%", sm: "auto" },
+              flex: { xs: "1 1 calc(50% - 4px)", sm: "0 1 auto" },
+              minWidth: { xs: "120px", sm: "auto" },
               whiteSpace: "nowrap",
             }}
           >
@@ -208,13 +213,14 @@ const CompanyTableControls = ({
             disabled={!hasSelectedCompanies}
             size={isSmall ? "small" : "medium"}
             sx={{
-              width: { xs: "100%", sm: "auto" },
+              flex: { xs: "1 1 calc(50% - 4px)", sm: "0 1 auto" },
+              minWidth: { xs: "120px", sm: "auto" },
               whiteSpace: "nowrap",
             }}
           >
             Export Data
           </Button>
-        </Stack>
+        </Box>
       </Stack>
     </Box>
   );
