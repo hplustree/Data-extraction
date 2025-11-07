@@ -1445,3 +1445,379 @@ def delete_companies(
         db.rollback()
         print(f"Error during deletion: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Deletion failed: {str(e)}")                                                
+
+
+@router.post("/export-all-company-data")
+def export_all_key_financial_data(
+    data: dict = Body(...),
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    include_key = data.get("key_financial", False)
+    include_people = data.get("people_data", False)
+    include_summary = data.get("summary_notes", False)
+    include_charges = data.get("company_charges", False)
+
+ 
+    companies = db.query(CompanyData).join(
+        KeyFinancialData, 
+        CompanyData.key_financial_data_id == KeyFinancialData.id, 
+        isouter=True
+    ).filter(KeyFinancialData.company_status == "Active").all()
+    
+    if not companies:
+        raise HTTPException(status_code=404, detail="No active companies found.")
+
+    key_data_map = {
+        c.key_financial_data_id: c
+        for c in companies if c.key_financial_data_id
+    }
+    key_data_list = db.query(KeyFinancialData).filter(KeyFinancialData.id.in_(key_data_map.keys())).all()
+    key_data_by_id = {k.id: k for k in key_data_list}
+
+    # Prepare main data
+    main_rows = []
+    for company in companies:
+        # Get key financial data for this company
+        d = key_data_by_id.get(company.key_financial_data_id) if company.key_financial_data_id else None
+        
+        # Combine the three status fields for Type of Scheme
+        type_of_scheme_parts = []
+        if d:
+            if d.Status_of_Defined_Benefit_Arrangement_1:
+                type_of_scheme_parts.append(d.Status_of_Defined_Benefit_Arrangement_1)
+            if d.Status_of_Defined_Benefit_Arrangement_2:
+                type_of_scheme_parts.append(d.Status_of_Defined_Benefit_Arrangement_2)
+            if d.Status_of_Defined_Benefit_Arrangement_3:
+                type_of_scheme_parts.append(d.Status_of_Defined_Benefit_Arrangement_3)
+        
+        # Join the parts with a separator (e.g., comma and space)
+        type_of_scheme = ", ".join(type_of_scheme_parts) if type_of_scheme_parts else "Defined Benefit"
+        
+        row = {
+            "Company Name": company.company_name,
+            "Approval Status": company.approval_stage,
+            "Status Code": company.status,
+            "Type of Scheme": type_of_scheme
+        }
+
+        if include_key:
+            turnover = extract_year_values(d.turnover_data, ['2020', '2019']) if d else {}
+            profit = extract_year_values(d.profit_data, ['2020', '2019']) if d else {}
+            fair_value = extract_year_values(d.fair_value_assets, ['2020', '2019']) if d else {}
+            surplus = extract_year_values(d.surplus_data, ['2020', '2019']) if d else {}
+
+            if d:
+                row.update({
+                    "Company Status": d.company_status,
+                    "Company Registered Number": d.company_registered_number,
+                    "Incorporation Date": d.incorporation_date,
+                    "Date of Latest Accounts": d.latest_accounts_date,
+                    "Turnover Latest Year": turnover.get('latest'),
+                    "Turnover Previous Financial Year": turnover.get('previous'),
+                    "Turnover 2020": turnover.get('2020'),
+                    "Turnover 2019": turnover.get('2019'),
+                    "Profit Latest Year": profit.get('latest'),
+                    "Profit Previous Financial Year": profit.get('previous'),
+                    "Profit 2020": profit.get('2020'),
+                    "Profit 2019": profit.get('2019'),
+                    "Parent Company": d.parent_company,
+                    "Nationality of Parent": d.nationality_of_parent,
+                    "Auditor Name": d.auditor_name_latest,
+                    "Auditor Firm": d.auditor_firm_latest,
+                    "Number of UK DB Arrangements": d.number_of_uk_defined_benefit_arrangements,
+                    "Name DB Arrangement 1": d.Name_of_Defined_Benefit_Arrangement_1,
+                    "Scheme Actuary 1": d.scheme_actuary_1,
+                    "Firm 1": d.scheme_actuary_firm_1,
+                    "Status 1": d.Status_of_Defined_Benefit_Arrangement_1,
+                    "Name DB Arrangement 2": d.Name_of_Defined_Benefit_Arrangement_2,
+                    "Scheme Actuary 2": d.scheme_actuary_2,
+                    "Firm 2": d.scheme_actuary_firm_2,
+                    "Status 2": d.Status_of_Defined_Benefit_Arrangement_2,
+                    "Name DB Arrangement 3": d.Name_of_Defined_Benefit_Arrangement_3,
+                    "Scheme Actuary 3": d.scheme_actuary_3,
+                    "Firm 3": d.scheme_actuary_firm_3,
+                    "Status 3": d.Status_of_Defined_Benefit_Arrangement_3,
+                    "Fair Value Latest": fair_value.get('latest'),
+                    "Fair Value Previous": fair_value.get('previous'),
+                    "Fair Value 2020": fair_value.get('2020'),
+                    "Fair Value 2019": fair_value.get('2019'),
+                    "Surplus Latest": surplus.get('latest'),
+                    "Surplus Previous": surplus.get('previous'),
+                    "Surplus 2020": surplus.get('2020'),
+                    "Surplus 2019": surplus.get('2019'),
+                    "Employer Contributions Latest": d.employer_contrib_latest_year,
+                    "Employer Contributions Previous": d.employer_contrib_previous_year,
+                    "Benefits Paid": d.benefits_paid,
+                    "Expenses Latest": d.expenses_paid_latest_year,
+                    "Expenses Previous": d.expenses_paid_previous_year,
+                    "Defined Contribution Paid": d.defined_contrib_paid,
+                    "Equities": d.assets_equities,
+                    "Bonds": d.assets_bonds,
+                    "Real Estate": d.assets_real_estate,
+                    "LDI": d.assets_ldi,
+                    "Cash": d.assets_cash,
+                    "Other Assets": d.assets_other,
+                    "Diversified Growth": d.assets_diversified_growth,
+                    "Alternatives": d.assets_alternatives,
+                    "Insurance Contracts": d.assets_insurance_contracts,
+                    "Current Company Name": d.current_company_name,
+                    "SIC Code 1": d.sic1,
+                    "SIC Code 2": d.sic2,
+                    "Location": d.location,
+                    "Nature of Business": d.nature_of_business,
+                })
+
+        main_rows.append(row)
+
+    # Create DataFrames
+    main_df = pd.DataFrame(main_rows)
+    
+    # Prepare People Data
+    people_df = None
+    if include_people:
+        # 1. Get registered numbers for selected companies from KeyFinancialData
+        registered_numbers = []
+        for company in companies:
+            if company.key_financial_data_id and company.key_financial_data_id in key_data_by_id:
+                key_data = key_data_by_id[company.key_financial_data_id]
+                if key_data.company_registered_number:
+                    registered_numbers.append(key_data.company_registered_number)
+
+        # 2. Fetch people data by matching on registered number
+        people_data = []
+        if registered_numbers:
+            people_data = (
+                db.query(PeopleData)
+                .filter(PeopleData.company_registered_number.in_(registered_numbers))
+                .all()
+            )
+
+        # 3. Map registered numbers to company names
+        company_map = {}
+        for company in companies:
+            if company.key_financial_data_id and company.key_financial_data_id in key_data_by_id:
+                key_data = key_data_by_id[company.key_financial_data_id]
+                if key_data.company_registered_number:
+                    company_map[key_data.company_registered_number] = company.company_name
+
+        # 4. Build export rows
+        people_rows = []
+        for person in people_data:
+            company_name = company_map.get(person.company_registered_number, "Unknown Company")
+            people_rows.append({
+                "Company Name": company_name,
+                "Person Name": person.name or "",
+                "Role/Position": person.role or "",
+                "Appointment Date": person.appointment_date,
+                "Date of Birth": person.date_of_birth
+            })
+
+        # Create DataFrame even if no data (will have headers)
+        if people_rows:
+            people_df = pd.DataFrame(people_rows)
+        else:
+            # Create empty DataFrame with proper headers
+            people_df = pd.DataFrame(columns=[
+                "Company Name", 
+                "Person Name", 
+                "Role/Position", 
+                "Appointment Date", 
+                "Date of Birth"
+            ])
+    
+    # Prepare Summary Notes Data
+    summary_df = None
+    if include_summary:
+        # 1. Get registered numbers for selected companies from KeyFinancialData
+        registered_numbers = []
+        for company in companies:
+            if company.key_financial_data_id and company.key_financial_data_id in key_data_by_id:
+                key_data = key_data_by_id[company.key_financial_data_id]
+                if key_data.company_registered_number:
+                    registered_numbers.append(key_data.company_registered_number)
+
+        # 2. Fetch summary data by matching on registered number
+        summary_data = {}
+        if registered_numbers:
+            summary_notes_list = (
+                db.query(SummaryNotes)
+                .filter(SummaryNotes.company_registered_number.in_(registered_numbers))
+                .all()
+            )
+            # Create a mapping of registration number to summary
+            summary_data = {
+                summary.company_registered_number: summary.summary 
+                for summary in summary_notes_list
+            }
+
+        # 3. Build export rows
+        summary_rows = []
+        for company in companies:
+            # Get the company's registered number
+            key_data = key_data_by_id.get(company.key_financial_data_id)
+            registration_number = key_data.company_registered_number if key_data else None
+            
+            if registration_number and registration_number in summary_data:
+                summary_text = summary_data[registration_number]
+            else:
+                summary_text = "No summary available" if registration_number else "No summary available - registration number not found"
+
+            summary_rows.append({
+                "Company Name": company.company_name,
+                "Company Registration Number": registration_number or "Not available",
+                "Summary Notes": summary_text
+            })
+
+        # Create DataFrame
+        if summary_rows:
+            summary_df = pd.DataFrame(summary_rows)
+        else:
+            # Create empty DataFrame with proper headers
+            summary_df = pd.DataFrame(columns=[
+                "Company Name", 
+                "Company Registration Number",
+                "Summary Notes"
+            ])
+    
+    # Prepare Company Charges Data
+    charges_df = None
+    if include_charges:
+        # 1. Get registered numbers for selected companies
+        registered_numbers = []
+        for company in companies:
+            if company.key_financial_data_id and company.key_financial_data_id in key_data_by_id:
+                key_data = key_data_by_id[company.key_financial_data_id]
+                if key_data.company_registered_number:
+                    registered_numbers.append(key_data.company_registered_number)
+
+        # 2. Fetch charges data by registered number
+        charges_data = []
+        if registered_numbers:
+            charges_data = (
+                db.query(CompanyCharges)
+                .filter(CompanyCharges.company_registered_number.in_(registered_numbers))
+                .all()
+            )
+
+        # 3. Map registered numbers to company names
+        company_map = {}
+        for company in companies:
+            if company.key_financial_data_id and company.key_financial_data_id in key_data_by_id:
+                key_data = key_data_by_id[company.key_financial_data_id]
+                if key_data.company_registered_number:
+                    company_map[key_data.company_registered_number] = company.company_name
+
+        # 4. Build export rows
+        charges_rows = []
+        for charge in charges_data:
+            company_name = company_map.get(charge.company_registered_number, "Unknown Company")
+            charges_rows.append({
+                "Company Name": company_name,
+                "Company Registration Number": charge.company_registered_number,
+                "Total Charges": charge.total_charges,
+                "Charges": charge.charges  
+            })
+
+        # Create DataFrame even if no data (will have headers)
+        if charges_rows:
+            charges_df = pd.DataFrame(charges_rows)
+        else:
+            charges_df = pd.DataFrame(columns=[
+                "Company Name",
+                "Company Registration Number",
+                "Total Charges",
+                "Charges"
+            ])
+
+    # Write to Excel in memory
+    output = BytesIO()
+    with pd.ExcelWriter(output, engine="xlsxwriter") as writer:
+        # Main data sheet
+        main_df.to_excel(writer, sheet_name="Main Data", index=False)
+        
+        # People data sheet (always include if requested, even if empty)
+        if people_df is not None:
+            people_df.to_excel(writer, sheet_name="People Data", index=False)
+            
+            # Get the workbook and worksheet objects for formatting
+            workbook = writer.book
+            people_worksheet = writer.sheets['People Data']
+            
+            # Add some basic formatting to the people sheet
+            header_format = workbook.add_format({
+                'bold': True,
+                'text_wrap': True,
+                'valign': 'top',
+                'fg_color': '#D7E4BC',
+                'border': 1
+            })
+            
+            # Apply header formatting
+            for col_num, value in enumerate(people_df.columns.values):
+                people_worksheet.write(0, col_num, value, header_format)
+            
+            # Auto-adjust column widths
+            for column in people_df:
+                column_length = max(people_df[column].astype(str).map(len).max(), len(column))
+                col_idx = people_df.columns.get_loc(column)
+                people_worksheet.set_column(col_idx, col_idx, min(column_length + 2, 50))
+        
+        # Summary notes sheet (always include if requested, even if empty)
+        if summary_df is not None:
+            summary_df.to_excel(writer, sheet_name="Summary Notes", index=False)
+            
+            # Get the workbook and worksheet objects for formatting
+            workbook = writer.book
+            summary_worksheet = writer.sheets['Summary Notes']
+            
+            # Add some basic formatting to the summary sheet
+            header_format = workbook.add_format({
+                'bold': True,
+                'text_wrap': True,
+                'valign': 'top',
+                'fg_color': '#FFE6CC',
+                'border': 1
+            })
+            
+            # Apply header formatting
+            for col_num, value in enumerate(summary_df.columns.values):
+                summary_worksheet.write(0, col_num, value, header_format)
+            
+            # Auto-adjust column widths
+            for column in summary_df:
+                column_length = max(summary_df[column].astype(str).map(len).max(), len(column))
+                col_idx = summary_df.columns.get_loc(column)
+                summary_worksheet.set_column(col_idx, col_idx, min(column_length + 2, 50))
+        
+        # Company Charges sheet (always include if requested, even if empty)
+        if charges_df is not None:
+            charges_df.to_excel(writer, sheet_name="Company Charges", index=False)
+
+            workbook = writer.book
+            charges_worksheet = writer.sheets['Company Charges']
+
+            header_format = workbook.add_format({
+                'bold': True,
+                'text_wrap': True,
+                'valign': 'top',
+                'fg_color': '#CCE5FF',
+                'border': 1
+            })
+
+            # Apply header formatting
+            for col_num, value in enumerate(charges_df.columns.values):
+                charges_worksheet.write(0, col_num, value, header_format)
+
+            # Auto-adjust column widths
+            for column in charges_df:
+                column_length = max(charges_df[column].astype(str).map(len).max(), len(column))
+                col_idx = charges_df.columns.get_loc(column)
+                charges_worksheet.set_column(col_idx, col_idx, min(column_length + 2, 50))
+    
+    output.seek(0)
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=all_companies_export.xlsx"}
+    )

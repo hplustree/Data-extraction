@@ -24,7 +24,9 @@ const ExportDialog = ({
   setIncludeSummaryNotes,
   isSmall,
   includeCompanyCharges,
-  setIncludeCompanyCharges
+  setIncludeCompanyCharges,
+  onExportAll,
+  isExtractAll=false
 }) => {
   return (
     <Dialog
@@ -38,7 +40,7 @@ const ExportDialog = ({
       }}
     >
       <DialogTitle sx={{ fontSize: { xs: '1rem', sm: '1.25rem' } }}>
-        Export Options
+        {isExtractAll ? "Extract All Data Options" : "Export Options"}
       </DialogTitle>
       <DialogContent>
         <FormGroup>
@@ -110,11 +112,11 @@ const ExportDialog = ({
           Cancel
         </Button>
         <Button
-          onClick={onExport}
+          onClick={isExtractAll ? onExportAll : onExport}
           variant="contained"
           size={isSmall ? "small" : "medium"}
         >
-          Export
+          {isExtractAll ? "Extract All" : "Export"}
         </Button>
       </DialogActions>
     </Dialog>

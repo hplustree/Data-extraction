@@ -54,6 +54,37 @@ export const useExport = () => {
     closeExportDialog();
   };
 
+  const handleExportAll = async () => {
+    try {
+      const response = await axiosInstance.post(
+        "/export-all-company-data",
+        {
+          key_financial: includeKeyData,
+          people_data: includePeopleData,
+          summary_notes: includeSummaryNotes,
+          company_charges: includeCompanyCharges,
+        },
+        { responseType: "blob" }
+      );
+
+      const blob = new Blob([response.data], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "all_companies_export.xlsx";
+      link.click();
+      window.URL.revokeObjectURL(url);
+
+      toast.success("All data exported successfully");
+      closeExportDialog();
+    } catch (error) {
+      console.error("Export error:", error);
+      toast.error("Failed to export all data");
+    }
+  };
+
   return {
     exportDialogOpen,
     includeKeyData,
@@ -67,6 +98,7 @@ export const useExport = () => {
     openExportDialog,
     closeExportDialog,
     handleExport,
+    handleExportAll,
   };
 };
 

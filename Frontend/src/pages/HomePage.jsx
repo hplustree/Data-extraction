@@ -43,6 +43,7 @@ const HomePage = () => {
 
   // State
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isExtractAllMode, setIsExtractAllMode] = useState(false);
   const [approvalFilter, setApprovalFilter] = useState("all");
   const [profileAnchorEl, setProfileAnchorEl] = useState(null);
   const [dropdownAnchorEl, setDropdownAnchorEl] = useState(null);
@@ -100,6 +101,7 @@ const HomePage = () => {
     openExportDialog,
     closeExportDialog,
     handleExport,
+    handleExportAll,
   } = useExport();
 
   // Import hook
@@ -152,9 +154,7 @@ const HomePage = () => {
     navigate(path, options);
   };
 
-  const handleExportClick = () => {
-    handleExport(companyData);
-  };
+
 
   const handleImportSuccess = () => {
     // Refresh company data after successful import
@@ -167,7 +167,7 @@ const HomePage = () => {
 
   // Delete handlers
   const handleDeleteClick = () => {
-    const selectedCount = companyData.filter(c => c.selected).length;
+    const selectedCount = companyData.filter((c) => c.selected).length;
     if (selectedCount === 0) {
       return; // Button should be disabled, but just in case
     }
@@ -186,6 +186,27 @@ const HomePage = () => {
       return;
     }
     await handleBulkRerun();
+  };
+
+  const handleExportClick = () => {
+    if (isExtractAllMode) {
+      handleExportAll();
+      setIsExtractAllMode(false);
+    } else {
+      handleExport(companyData);
+    }
+  };
+
+  // Handler for Extract All button
+  const handleExtractAllClick = () => {
+    setIsExtractAllMode(true);
+    openExportDialog();
+  };
+
+  // Handler for regular Export Data button
+  const handleExportDataClick = () => {
+    setIsExtractAllMode(false);
+    openExportDialog();
   };
 
   return (
@@ -256,14 +277,15 @@ const HomePage = () => {
                 onSearchChange={handleSearchChange}
                 approvalFilter={approvalFilter}
                 onApprovalFilterChange={handleApprovalFilterChangeLocal}
-                onExportClick={openExportDialog}
+                onExportClick={handleExportDataClick}
                 onImportClick={openImportDialog}
                 onDeleteClick={handleDeleteClick}
-                onRerunClick={handleRerunClick} 
+                onRerunClick={handleRerunClick}
                 hasSelectedCompanies={hasSelectedCompanies}
                 showInactive={showInactive}
                 onShowInactiveChange={handleShowInactiveChange}
                 onClearSearch={handleClearSearch}
+                onExtractAllClick={handleExtractAllClick}
                 isSmall={isSmall}
               />
             </Box>
@@ -350,7 +372,10 @@ const HomePage = () => {
 
           <ExportDialog
             open={exportDialogOpen}
-            onClose={closeExportDialog}
+            onClose={() => {
+              closeExportDialog();
+              setIsExtractAllMode(false); // ADD THIS
+            }}
             onExport={handleExportClick}
             includeKeyData={includeKeyData}
             setIncludeKeyData={setIncludeKeyData}
@@ -360,6 +385,8 @@ const HomePage = () => {
             setIncludeSummaryNotes={setIncludeSummaryNotes}
             includeCompanyCharges={includeCompanyCharges}
             setIncludeCompanyCharges={setIncludeCompanyCharges}
+            onExportAll={handleExportAll} // ADD THIS
+            isExtractAll={isExtractAllMode}
             isSmall={isSmall}
           />
 
@@ -383,9 +410,7 @@ const HomePage = () => {
             <DialogContent>
               <Typography variant="body1" gutterBottom>
                 Are you sure you want to delete{" "}
-                <strong>
-                  {companyData.filter((c) => c.selected).length}
-                </strong>{" "}
+                <strong>{companyData.filter((c) => c.selected).length}</strong>{" "}
                 selected{" "}
                 {companyData.filter((c) => c.selected).length === 1
                   ? "company"
@@ -405,9 +430,7 @@ const HomePage = () => {
                   <Typography variant="body2">Company information</Typography>
                 </li>
                 <li>
-                  <Typography variant="body2">
-                    Key financial data
-                  </Typography>
+                  <Typography variant="body2">Key financial data</Typography>
                 </li>
                 <li>
                   <Typography variant="body2">People data</Typography>

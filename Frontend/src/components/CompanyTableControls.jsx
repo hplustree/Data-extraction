@@ -32,6 +32,7 @@ const CompanyTableControls = ({
   onShowInactiveChange,
   onClearSearch,
   onRerunClick,
+  onExtractAllClick,
 }) => {
   return (
     <Box
@@ -56,7 +57,14 @@ const CompanyTableControls = ({
           overflow: "hidden",
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, order: { xs: 1, sm: 1 } }}>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            order: { xs: 1, sm: 1 },
+          }}
+        >
           <TextField
             placeholder="Search company..."
             value={searchTerm}
@@ -78,9 +86,9 @@ const CompanyTableControls = ({
               onClick={onClearSearch}
               size="small"
               sx={{
-                color: 'text.secondary',
-                '&:hover': {
-                  color: 'primary.main',
+                color: "text.secondary",
+                "&:hover": {
+                  color: "primary.main",
                 },
               }}
               title="Clear search"
@@ -151,6 +159,19 @@ const CompanyTableControls = ({
             }}
           >
             Delete
+          </Button>
+          <Button
+            variant="outlined"
+            color="secondary"
+            onClick={onExtractAllClick}
+            size={isSmall ? "small" : "medium"}
+            sx={{
+              flex: { xs: "1 1 calc(50% - 4px)", sm: "0 1 auto" },
+              minWidth: { xs: "120px", sm: "auto" },
+              whiteSpace: "nowrap",
+            }}
+          >
+            Extract All Data
           </Button>
           <Button
             variant="outlined"
