@@ -78,6 +78,8 @@ const HomePage = () => {
     handleClearSearch,
     handleDeleteCompanies,
     handleBulkRerun,
+    handleClearSelection,
+    selectedCount,
   } = useCompanyData();
 
   const {
@@ -116,7 +118,7 @@ const HomePage = () => {
 
   // Since filtering is now handled server-side, filteredCompanies is just companyData
   const filteredCompanies = companyData;
-  const hasSelectedCompanies = companyData.some((c) => c.selected);
+  const hasSelectedCompanies = selectedCount > 0;
   const isMenuOpen = Boolean(dropdownAnchorEl);
 
   // Event handlers
@@ -167,7 +169,6 @@ const HomePage = () => {
 
   // Delete handlers
   const handleDeleteClick = () => {
-    const selectedCount = companyData.filter((c) => c.selected).length;
     if (selectedCount === 0) {
       return; // Button should be disabled, but just in case
     }
@@ -181,19 +182,20 @@ const HomePage = () => {
 
   // Add a handler for the re-run button click:
   const handleRerunClick = async () => {
-    const selectedCount = companyData.filter((c) => c.selected).length;
     if (selectedCount === 0) {
       return;
     }
     await handleBulkRerun();
   };
 
-  const handleExportClick = () => {
+  const handleExportClick = async () => {
     if (isExtractAllMode) {
-      handleExportAll();
+      await handleExportAll();
       setIsExtractAllMode(false);
     } else {
-      handleExport(companyData);
+      await handleExport();
+      await handleClearSelection();
+      fetchCompanyData(currentPage, searchTerm, sortOrder, showInactive === 'yes', 'all');
     }
   };
 
@@ -257,8 +259,8 @@ const HomePage = () => {
               borderBottom: "1px solid",
               borderColor: "divider",
               px: { xs: 2, sm: 3 },
-              pt: 1.5,
-              pb: 1,
+              pt: 1,
+              pb: 0.5,
               flexShrink: 0,
             }}
           >
@@ -271,7 +273,7 @@ const HomePage = () => {
               isSmall={isSmall}
             />
 
-            <Box sx={{ mt: 1 }}>
+            <Box sx={{ mt: 0.5 }}>
               <CompanyTableControls
                 searchTerm={searchTerm}
                 onSearchChange={handleSearchChange}
@@ -286,6 +288,7 @@ const HomePage = () => {
                 onShowInactiveChange={handleShowInactiveChange}
                 onClearSearch={handleClearSearch}
                 onExtractAllClick={handleExtractAllClick}
+                onClearSelectionClick={handleClearSelection}
                 isSmall={isSmall}
               />
             </Box>
@@ -410,9 +413,9 @@ const HomePage = () => {
             <DialogContent>
               <Typography variant="body1" gutterBottom>
                 Are you sure you want to delete{" "}
-                <strong>{companyData.filter((c) => c.selected).length}</strong>{" "}
+                <strong>{selectedCount}</strong>{" "}
                 selected{" "}
-                {companyData.filter((c) => c.selected).length === 1
+                {selectedCount === 1
                   ? "company"
                   : "companies"}
                 ?

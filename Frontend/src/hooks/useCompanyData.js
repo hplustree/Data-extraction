@@ -31,6 +31,17 @@ export const useCompanyData = () => {
   const [dataLoaded, setDataLoaded] = useState(false);
   const [rerunLoading, setRerunLoading] = useState({});
   const [editedRegistrations, setEditedRegistrations] = useState({});
+  const [selectedCount, setSelectedCount] = useState(0);
+
+  const loadSelectedCount = async () => {
+    try {
+      const response = await axiosInstance.get("/selected-companies");
+      setSelectedCount(response.data.count);
+    } catch (err) {
+      console.error("Failed to load selected count:", err);
+    }
+  };
+
   const registrationTimersRef = useRef({});
   const searchTimerRef = useRef(null);
 
@@ -59,11 +70,13 @@ export const useCompanyData = () => {
       setCompanyData(
         response.data.data.map((company) => ({
           ...company,
-          selected: false,
+          selected: company.is_selected || false,
         }))
       );
       dispatch(setPagination(response?.data?.pagination));
       dispatch(setCurrentPage(page));
+      
+      await loadSelectedCount();
     } catch (error) {
       console.error("Error fetching company data:", error);
       toast.error("Failed to fetch company data");
@@ -156,58 +169,53 @@ export const useCompanyData = () => {
   };
 
   const handleBulkRerun = async () => {
-    const selectedCompanies = companyData.filter((c) => c.selected);
-
-    if (selectedCompanies.length === 0) {
-      toast.warning("No companies selected for re-run");
-      return;
-    }
-
     try {
+      const selectedResponse = await axiosInstance.get("/selected-companies");
+      const selectedIds = selectedResponse.data.ids;
+
+      if (selectedIds.length === 0) {
+        toast.warning("No companies selected for re-run");
+        return;
+      }
+
       setRerunLoading((prev) => {
         const updated = { ...prev };
-        selectedCompanies.forEach((c) => (updated[c.id] = true));
+        selectedIds.forEach((id) => (updated[id] = true));
         return updated;
       });
 
       setCompanyData((prev) =>
         prev.map((company) =>
-          company.selected ? { ...company, status: "Not Started" } : company
+          selectedIds.includes(company.id) ? { ...company, status: "Not Started" } : company
         )
       );
 
       const response = await axiosInstance.post(`/reprocess-companies-bulk`, {
-        company_ids: selectedCompanies.map((c) => c.id),
+        company_ids: selectedIds,
       });
 
       setCompanyData((prev) =>
         prev.map((company) =>
-          company.selected
+          selectedIds.includes(company.id)
             ? { ...company, status: response.data.new_status || "Processing" }
             : company
         )
       );
 
       toast.success(
-        `Re-run started for ${selectedCompanies.length} ${
-          selectedCompanies.length === 1 ? "company" : "companies"
+        `Re-run started for ${selectedIds.length} ${
+          selectedIds.length === 1 ? "company" : "companies"
         }`
       );
+      
+      await handleClearSelection();
+      fetchCompanyData(currentPage, searchTerm, sortOrder, showInactive === 'yes', 'all');
     } catch (error) {
       console.error("Error during bulk re-run:", error);
       toast.error("Failed to start re-run process");
-
-      setCompanyData((prev) =>
-        prev.map((company) =>
-          company.selected ? { ...company, status: "Not Started" } : company
-        )
-      );
+      fetchCompanyData(currentPage, searchTerm, sortOrder, showInactive === 'yes', 'all');
     } finally {
-      setRerunLoading((prev) => {
-        const updated = { ...prev };
-        selectedCompanies.forEach((c) => (updated[c.id] = false));
-        return updated;
-      });
+      // Rerun loading reset is done locally per component usually, or just leave it since we refresh
     }
   };
 
@@ -295,67 +303,154 @@ export const useCompanyData = () => {
     }
   };
 
-  const toggleSelectAll = (filteredCompanies, checked) => {
-    setCompanyData((prevData) =>
-      prevData.map((company) => {
-        // Only change selection for active companies
-        if (
-          filteredCompanies.some((c) => c.id === company.id) &&
-          company.company_status === "Active"
-        ) {
-          return { ...company, selected: checked };
-        }
-        return company;
-      })
+  const toggleSelectAll = async (filteredCompanies, checked) => {
+  const ids = filteredCompanies
+    .filter(c => c.company_status === "Active")
+    .map(c => c.id);
+
+  setCompanyData(prevData =>
+    prevData.map(company => {
+      if (
+        filteredCompanies.some(c => c.id === company.id) &&
+        company.company_status === "Active"
+      ) {
+        return { ...company, selected: checked };
+      }
+
+      return company;
+    })
+  );
+
+  try {
+    await axiosInstance.put("/company-selection", {
+      company_ids: ids,
+      selected: checked,
+    });
+    await loadSelectedCount();
+  } catch (error) {
+    console.error(error);
+    toast.error("Failed to update selections");
+  }
+};
+
+  const toggleSelectOne = async (id) => {
+    const company = companyData.find(c => c.id === id);
+
+    if (!company) return;
+
+    const newValue = !company.selected;
+
+    setCompanyData(prev =>
+      prev.map(c =>
+        c.id === id
+          ? { ...c, selected: newValue }
+          : c
+      )
     );
+
+    try {
+      await axiosInstance.put("/company-selection", {
+        company_ids: [id],
+        selected: newValue,
+      });
+      await loadSelectedCount();
+    } catch (error) {
+      console.error(error);
+
+      setCompanyData(prev =>
+        prev.map(c =>
+          c.id === id
+            ? { ...c, selected: !newValue }
+            : c
+        )
+      );
+    }
   };
 
-  const toggleSelectOne = (id) => {
-    setCompanyData((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, selected: !c.selected } : c))
-    );
-  };
+  const handleCustomSelect = async (option, paginatedCompanies) => {
+  const updatedCompanies = companyData.map(company => {
+    if (
+      company.company_status !== "Active" ||
+      !paginatedCompanies.some(c => c.id === company.id)
+    ) {
+      return company;
+    }
 
-  const handleCustomSelect = (option, paginatedCompanies) => {
-    setCompanyData((prev) =>
-      prev.map((company) => {
-        // Only consider active companies
-        if (
-          company.company_status !== "Active" ||
-          !paginatedCompanies.some((c) => c.id === company.id)
-        ) {
-          return company;
-        }
+    const isMatch =
+      option === "all" ||
+      (option === "approved" && company.approval_stage === 1) ||
+      (option === "unapproved" &&
+        (company.approval_stage === 0 ||
+         company.approval_stage === 2)) ||
+      company.status === option;
 
-        const isMatch =
-          option === "all" ||
-          (option === "approved" && company.approval_stage === 1) ||
-          (option === "unapproved" &&
-            (company.approval_stage === 0 || company.approval_stage === 2)) ||
-          company.status === option;
+    return {
+      ...company,
+      selected: isMatch,
+    };
+  });
 
-        return { ...company, selected: isMatch };
-      })
-    );
+  setCompanyData(updatedCompanies);
+
+  const selectedIds = updatedCompanies
+    .filter(c => c.selected)
+    .map(c => c.id);
+
+  const unselectedIds = updatedCompanies
+    .filter(c => !c.selected)
+    .map(c => c.id);
+
+  try {
+    if (selectedIds.length > 0) {
+      await axiosInstance.put("/company-selection", {
+        company_ids: selectedIds,
+        selected: true,
+      });
+    }
+
+    if (unselectedIds.length > 0) {
+      await axiosInstance.put("/company-selection", {
+        company_ids: unselectedIds,
+        selected: false,
+      });
+    }
+    await loadSelectedCount();
+  } catch (error) {
+    console.error(error);
+    toast.error("Failed to update selections");
+  }
+};
+
+  const handleClearSelection = async () => {
+    try {
+      await axiosInstance.post("/clear-selection");
+      setCompanyData(prev => prev.map(c => ({ ...c, selected: false })));
+      await loadSelectedCount();
+      toast.success("Selections cleared");
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to clear selections");
+    }
   };
 
   const handleDeleteCompanies = async () => {
-  const selectedIds = companyData.filter(c => c.selected).map(c => c.id);
-
-    if (selectedIds.length === 0) {
-      toast.warning("No companies selected for deletion");
-      return;
-    }
-
     try {
-    const response = await axiosInstance.delete('/delete-companies', {
-      data: { ids: selectedIds }
+      const selectedResponse = await axiosInstance.get("/selected-companies");
+      const selectedIds = selectedResponse.data.ids;
+
+      if (selectedIds.length === 0) {
+        toast.warning("No companies selected for deletion");
+        return;
+      }
+
+      const response = await axiosInstance.delete('/delete-companies', {
+        data: { ids: selectedIds }
       });
 
       toast.success(response.data.message);
 
-      // Refresh the data after deletion
-    fetchCompanyData(currentPage, searchTerm, sortOrder, showInactive === 'yes', 'all');
+      await handleClearSelection();
+      fetchCompanyData(currentPage, searchTerm, sortOrder, showInactive === 'yes', 'all');
     } catch (error) {
       console.error("Error deleting companies:", error);
       toast.error(error.response?.data?.detail || "Failed to delete companies");
@@ -418,6 +513,8 @@ export const useCompanyData = () => {
     handleClearSearch,
     handleDeleteCompanies,
     handleBulkRerun,
+    handleClearSelection,
     sortOrder,
+    selectedCount,
   };
 };

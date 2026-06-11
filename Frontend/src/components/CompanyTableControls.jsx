@@ -16,6 +16,7 @@ import {
   Upload as UploadIcon,
   Delete as DeleteIcon,
   Refresh as RefreshIcon,
+  Deselect as DeselectIcon,
 } from "@mui/icons-material";
 
 const CompanyTableControls = ({
@@ -33,6 +34,7 @@ const CompanyTableControls = ({
   onClearSearch,
   onRerunClick,
   onExtractAllClick,
+  onClearSelectionClick,
 }) => {
   return (
     <Box
@@ -41,26 +43,26 @@ const CompanyTableControls = ({
         top: 0,
         zIndex: 11,
         backgroundColor: "background.paper",
-        pt: 2,
-        pb: 2,
-        borderBottom: "1px solid",
-        borderColor: "divider",
+        pt: 0.5,
+        pb: 1,
       }}
     >
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        spacing={2}
+      <Box
         sx={{
-          alignItems: { xs: "stretch", sm: "center" },
+          display: "flex",
+          flexWrap: "wrap",
+          gap: { xs: 1, sm: 2 },
+          alignItems: "center",
           justifyContent: "space-between",
-          maxWidth: "100%",
-          overflow: "hidden",
+          width: "100%",
         }}
       >
         <Box
           sx={{
             display: "flex",
             alignItems: "center",
+            flexWrap: { xs: "wrap", sm: "nowrap" },
+            width: { xs: "100%", sm: "auto" },
             gap: 1,
             order: { xs: 1, sm: 1 },
           }}
@@ -96,6 +98,19 @@ const CompanyTableControls = ({
               <ClearIcon />
             </IconButton>
           )}
+          <Button
+            variant="outlined"
+            color="warning"
+            onClick={onClearSelectionClick}
+            size="small"
+            startIcon={<DeselectIcon />}
+            sx={{
+              flex: { xs: "1 1 100%", sm: "0 1 auto" },
+              whiteSpace: "nowrap",
+            }}
+          >
+            Clear Selection
+          </Button>
         </Box>
 
         <Box
@@ -107,7 +122,6 @@ const CompanyTableControls = ({
             position: "relative",
             zIndex: 12,
             backgroundColor: "background.paper",
-            padding: 1,
             borderRadius: 1,
             minWidth: 150,
           }}
@@ -153,7 +167,7 @@ const CompanyTableControls = ({
             color="error"
             onClick={onDeleteClick}
             disabled={!hasSelectedCompanies}
-            size={isSmall ? "small" : "medium"}
+            size="small"
             startIcon={<DeleteIcon />}
             sx={{
               flex: { xs: "1 1 calc(50% - 4px)", sm: "0 1 auto" },
@@ -163,11 +177,12 @@ const CompanyTableControls = ({
           >
             Delete
           </Button>
+
           <Button
             variant="outlined"
             color="secondary"
             onClick={onExtractAllClick}
-            size={isSmall ? "small" : "medium"}
+            size="small"
             sx={{
               flex: { xs: "1 1 calc(50% - 4px)", sm: "0 1 auto" },
               minWidth: { xs: "120px", sm: "auto" },
@@ -181,7 +196,7 @@ const CompanyTableControls = ({
             color="primary"
             onClick={onRerunClick}
             disabled={!hasSelectedCompanies}
-            size={isSmall ? "small" : "medium"}
+            size="small"
             startIcon={<RefreshIcon />}
             sx={{
               flex: { xs: "1 1 calc(50% - 4px)", sm: "0 1 auto" },
@@ -197,7 +212,7 @@ const CompanyTableControls = ({
               console.log("Import button clicked");
               onImportClick();
             }}
-            size={isSmall ? "small" : "medium"}
+            size="small"
             startIcon={<UploadIcon />}
             sx={{
               flex: { xs: "1 1 calc(50% - 4px)", sm: "0 1 auto" },
@@ -211,7 +226,7 @@ const CompanyTableControls = ({
             variant="contained"
             onClick={onExportClick}
             disabled={!hasSelectedCompanies}
-            size={isSmall ? "small" : "medium"}
+            size="small"
             sx={{
               flex: { xs: "1 1 calc(50% - 4px)", sm: "0 1 auto" },
               minWidth: { xs: "120px", sm: "auto" },
@@ -221,7 +236,7 @@ const CompanyTableControls = ({
             Export Data
           </Button>
         </Box>
-      </Stack>
+      </Box>
     </Box>
   );
 };

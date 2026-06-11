@@ -13,11 +13,14 @@ export const useExport = () => {
   const openExportDialog = () => setExportDialogOpen(true);
   const closeExportDialog = () => setExportDialogOpen(false);
 
-  const handleExport = async (companyData) => {
-    const selectedIds = companyData.filter((c) => c.selected).map((c) => c.id);
-    if (selectedIds.length === 0) return;
-
+  const handleExport = async () => {
     try {
+      const selectedResponse = await axiosInstance.get("/selected-companies");
+      const selectedIds = selectedResponse.data.ids;
+      
+      if (selectedIds.length === 0) return;
+
+
       const response = await axiosInstance.post(
         '/export-company-data',
         {
@@ -47,6 +50,7 @@ export const useExport = () => {
       a.remove();
       window.URL.revokeObjectURL(url);
       toast.success("Exported successfully");
+      
     } catch (error) {
       toast.error("Export failed");
       console.error("Export error:", error);
