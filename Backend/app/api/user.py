@@ -229,6 +229,7 @@ def get_company_data(
             "pdf_links": pdf_data_map.get(
                 key_data_map[c.key_financial_data_id].company_registered_number, []
             ) if c.key_financial_data_id in key_data_map else [],
+            "is_selected": c.is_selected,
         })
 
     if updated:
@@ -1821,3 +1822,63 @@ def export_all_key_financial_data(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": "attachment; filename=all_companies_export.xlsx"}
     )
+    
+@router.put("/company-selection")
+def update_company_selection(
+    data: dict = Body(...),
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    company_ids = data.get("company_ids", [])
+    selected = data.get("selected", True)
+
+    if not company_ids:
+        raise HTTPException(
+            status_code=400,
+            detail="company_ids is required"
+        )
+
+    db.query(CompanyData).filter(
+        CompanyData.id.in_(company_ids)
+    ).update(
+        {"is_selected": selected},
+        synchronize_session=False
+    )
+
+    db.commit()
+
+    return {
+        "success": True,
+        "updated_count": len(company_ids)
+    }
+    
+
+@router.get("/selected-companies")
+def get_selected_companies(
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    companies = (
+        db.query(CompanyData)
+        .filter(CompanyData.is_selected == True)
+        .all()
+    )
+
+    return {
+        "ids": [c.id for c in companies],
+        "count": len(companies)
+    }
+
+@router.post("/clear-selection")
+def clear_selection(
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    db.query(CompanyData).update(
+        {"is_selected": False},
+        synchronize_session=False
+    )
+
+    db.commit()
+
+    return {"success": True}
